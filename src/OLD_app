@@ -1,0 +1,223 @@
+require("dotenv").config();
+import config from "config";
+import express from "express";
+import authRoutes from "./routes/auth.routes";
+import userRoutes from "./routes/user.routes";
+import tournamentRoutes from "./routes/tournament.routes";
+import playerRoutes from "./routes/player.routes";
+import matchRoutes from "./routes/match.routes";
+import groupRoutes from "./routes/group.routes";
+import { globalErrorHandler } from "./middleware/error.middleware";
+// import { notFound } from '../middleware/notFound.middleware';
+import { cors, rateLimiter } from "./middleware/other.middleware";
+// import { requestLogger } from './middleware/logger.middleware';
+
+import { AppDataSource } from "./utils/data-source";
+import validateEnv from "./utils/validateEnv";
+
+const app = express();
+
+// Global middleware
+app.use(express.json({ limit: "10mb" }));
+app.use(express.urlencoded({ extended: true, limit: "10mb" }));
+app.use(cors);
+// app.use(requestLogger);
+app.use(rateLimiter);
+
+// Health check endpoint
+app.get("/health", (req, res) => {
+  res.status(200).json({
+    status: "success",
+    message: "Tournament Management API is running",
+    timestamp: new Date().toISOString(),
+    uptime: process.uptime(),
+  });
+});
+
+// API documentation endpoint
+app.get("/api", (req, res) => {
+  res.status(200).json({
+    status: "success",
+    message: "Tournament Management API",
+    version: "1.0.0",
+    endpoints: {
+      auth: "/api/v1/auth",
+      users: "/api/v1/users",
+      tournaments: "/api/v1/tournaments",
+      players: "/api/v1/players",
+      matches: "/api/v1/matches",
+      groups: "/api/v1/groups",
+    },
+    documentation: {
+      health: "GET /health",
+      apiInfo: "GET /api",
+    },
+  });
+});
+
+// API Routes
+app.use("/api/v1/auth", authRoutes);
+app.use("/api/v1/users", userRoutes);
+app.use("/api/v1/tournaments", tournamentRoutes);
+app.use("/api/v1", playerRoutes); // Players are nested under tournaments
+app.use("/api/v1", matchRoutes); // Matches are nested under tournaments
+app.use("/api/v1", groupRoutes); // Groups are nested under tournaments
+
+// User tournament routes (convenience routes for current user)
+app.get("/api/v1/user/tournaments", tournamentRoutes);
+
+// 404 handler for undefined routes
+// app.all('*', notFound);
+
+// Global error handling middleware
+app.use(globalErrorHandler);
+
+export default app;
+
+AppDataSource.initialize()
+  .then(async () => {
+    // VALIDATE ENV
+    validateEnv();
+
+    const app = express();
+
+    // Global middleware
+    app.use(express.json({ limit: "10mb" }));
+    app.use(express.urlencoded({ extended: true, limit: "10mb" }));
+    app.use(cors);
+    // app.use(requestLogger);
+    app.use(rateLimiter);
+
+    // Health check endpoint
+    app.get("/health", (req, res) => {
+      res.status(200).json({
+        status: "success",
+        message: "Tournament Management API is running",
+        timestamp: new Date().toISOString(),
+        uptime: process.uptime(),
+      });
+    });
+
+    // API documentation endpoint
+    app.get("/api", (req, res) => {
+      res.status(200).json({
+        status: "success",
+        message: "Tournament Management API",
+        version: "1.0.0",
+        endpoints: {
+          auth: "/api/v1/auth",
+          users: "/api/v1/users",
+          tournaments: "/api/v1/tournaments",
+          players: "/api/v1/players",
+          matches: "/api/v1/matches",
+          groups: "/api/v1/groups",
+        },
+        documentation: {
+          health: "GET /health",
+          apiInfo: "GET /api",
+        },
+      });
+    });
+
+    // API Routes
+    app.use("/api/v1/auth", authRoutes);
+    app.use("/api/v1/users", userRoutes);
+    app.use("/api/v1/tournaments", tournamentRoutes);
+    app.use("/api/v1", playerRoutes); // Players are nested under tournaments
+    app.use("/api/v1", matchRoutes); // Matches are nested under tournaments
+    app.use("/api/v1", groupRoutes); // Groups are nested under tournaments
+
+    // User tournament routes (convenience routes for current user)
+    app.get("/api/v1/user/tournaments", tournamentRoutes);
+
+    // 404 handler for undefined routes
+    // app.all('*', notFound);
+
+    // Global error handling middleware
+    app.use(globalErrorHandler);
+    const port = config.get<number>("port");
+    app.listen(port);
+
+    console.log(`Server started on port: ${port}`);
+  })
+  .catch((error) => console.log(error));
+
+// require('dotenv').config();
+// import config from 'config';
+// import express, { NextFunction, Request, Response } from 'express';
+// import morgan from 'morgan';
+// import cookieParser from 'cookie-parser';
+// import cors from 'cors';
+// import { AppDataSource } from './utils/data-source';
+// import AppError from './utils/appError';
+// import authRouter from './routes/auth.routes';
+// import userRouter from './routes/user.routes';
+// import validateEnv from './utils/validateEnv';
+// import redisClient from './utils/connectRedis';
+
+// AppDataSource.initialize()
+//   .then(async () => {
+//     // VALIDATE ENV
+//     validateEnv();
+
+//     const app = express();
+
+//     // TEMPLATE ENGINE
+
+//     // MIDDLEWARE
+
+//     // 1. Body parser
+//     app.use(express.json({ limit: '10kb' }));
+
+//     // 2. Logger
+//     if (process.env.NODE_ENV === 'development') app.use(morgan('dev'));
+
+//     // 3. Cookie Parser
+//     app.use(cookieParser());
+
+//     // 4. Cors
+//     app.use(
+//       cors({
+//         origin: config.get<string>('origin'),
+//         credentials: true,
+//       })
+//     );
+
+//     // ROUTES
+//     app.use('/api/auth', authRouter);
+//     app.use('/api/users', userRouter);
+
+//     // HEALTH CHECKER
+//     app.get('/api/healthChecker', async (_, res: Response) => {
+//       const message = await redisClient.get('try');
+
+//       res.status(200).json({
+//         status: 'success',
+//         message,
+//       });
+//     });
+
+//     // UNHANDLED ROUTE
+//     app.all('*', (req: Request, res: Response, next: NextFunction) => {
+//       next(new AppError(404, `Route ${req.originalUrl} not found`));
+//     });
+
+//     // GLOBAL ERROR HANDLER
+//     app.use(
+//       (error: AppError, req: Request, res: Response, next: NextFunction) => {
+//         error.status = error.status || 'error';
+//         error.statusCode = error.statusCode || 500;
+
+//         res.status(error.statusCode).json({
+//           status: error.status,
+//           message: error.message,
+//         });
+//       }
+//     );
+
+//     const port = config.get<number>('port');
+//     app.listen(port);
+
+//     console.log(`Server started on port: ${port}`);
+//   })
+//   .catch((error) => console.log(error));
